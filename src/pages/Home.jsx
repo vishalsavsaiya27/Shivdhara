@@ -19,43 +19,70 @@ const Home = () => {
   const [graniteProducts, setGraniteProducts] = useState([]);
   const [tilesProducts, setTilesProducts] = useState([]);
   const [bathwareProducts, setBathwareProducts] = useState([]);
+  const [sanitarywareProducts, setSanitarywareProducts] = useState([]);
 
   const [loading, setLoading] = useState(true);
 
+  const loadCategory = async (slug) => {
+    const { data: categoryData } = await supabase
+      .from("categories")
+      .select("id")
+      .eq("slug", slug)
+      .maybeSingle();
+
+    if (!categoryData) return [];
+
+    const { data: subcategoriesData } = await supabase
+      .from("subcategories")
+      .select("id")
+      .eq("category_id", categoryData.id);
+
+    const subcategoryIds = (subcategoriesData || []).map((sub) => sub.id);
+
+    if (!subcategoryIds.length) return [];
+
+    const { data } = await supabase
+      .from("products")
+      .select(`
+        id,
+        name,
+        slug,
+        product_images(image_url,image_type),
+        subcategories(
+          id,
+          slug,
+          categories(title, slug)
+        )
+      `)
+      .in("subcategory_id", subcategoryIds);
+
+    return data || [];
+  };
+
   useEffect(() => {
-
     const loadProducts = async () => {
-
-
-      const loadCategory = async (slug) => {
-
-        const { data } = await supabase
-          .from("products")
-          .select(`
-                      id,
-                      name,
-                      slug,
-                      product_images(image_url,image_type),
-                      subcategories(
-                          categories(title,slug)
-                      )
-                  `)
-          .eq("subcategories.categories.slug", slug);
-
-        return data || [];
-      };
       setLoading(true);
 
-      setMarbleProducts(await loadCategory("marble"));
-      setGraniteProducts(await loadCategory("granite"));
-      setTilesProducts(await loadCategory("tiles"));
-      setBathwareProducts(await loadCategory("bathware"));
+      try {
+        const [marble, granite, tiles, bathware, sanitaryware] = await Promise.all([
+          loadCategory("marble"),
+          loadCategory("granite"),
+          loadCategory("tiles"),
+          loadCategory("bathware"),
+          loadCategory("sanitaryware"),
+        ]);
 
-      setLoading(false);
+        setMarbleProducts(marble);
+        setGraniteProducts(granite);
+        setTilesProducts(tiles);
+        setBathwareProducts(bathware);
+        setSanitarywareProducts(sanitaryware);
+      } finally {
+        setLoading(false);
+      }
     };
 
     loadProducts();
-
   }, []);
   return (
     <div className="w-full">
@@ -358,6 +385,36 @@ const Home = () => {
             viewAllLink="/products/bathware"
 
             /* Mobile [▦] [☷] */
+            showViewSwitcher={true}
+          />
+        </div>
+
+      </section>
+
+      <section className="py-8 bg-white">
+        <div className="max-w-7xl mx-auto px-6">
+
+          <p className="text-lime-500 text-xs font-bold tracking-[0.35em] uppercase mb-4">
+            Premium Sanitaryware
+          </p>
+
+          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-serif leading-tight text-gray-900">
+            Elegant Essentials, <br />
+            <span className="italic font-light text-neutral-400">
+              Crafted for Everyday Luxury
+            </span>
+          </h1>
+
+          <ProductSlider products={sanitarywareProducts} 
+            desktopSlides={3}
+            mobileGrid={true}
+            mobileGridColumns={2}
+            mobileGridrow={2}
+            mobileSliderSlides={1.15}
+            mobileView="grid"
+            showViewAll={true}
+            viewAllText="View All"
+            viewAllLink="/products/sanitaryware"
             showViewSwitcher={true}
           />
         </div>

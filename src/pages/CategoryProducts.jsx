@@ -25,57 +25,77 @@ const CategoryProducts = () => {
     const fetchData = async () => {
       setLoading(true);
 
-      /* Fetch subcategories */
-      const { data: subcats } = await supabase
-        .from("subcategories")
-        .select(`
-          id,
-          title,
-          slug,
-          categories!inner ( slug )
-        `)
-        .eq("categories.slug", category);
+      try {
+        const { data: categoryRow } = await supabase
+          .from("categories")
+          .select("id")
+          .eq("slug", category)
+          .maybeSingle();
 
-      setSubcategories(subcats || []);
+        let subcategoryIds = [];
+        let subcats = [];
 
-      /* Fetch products */
-      const { data: prods, error } = await supabase
-        .from("products")
-        .select(`
-          id,
-          name,
-          slug,
-          subcategories (
+        if (categoryRow) {
+          const { data } = await supabase
+            .from("subcategories")
+            .select(`
+              id,
+              title,
+              slug,
+              category_id,
+              categories!inner ( slug )
+            `)
+            .eq("category_id", categoryRow.id);
+
+          subcats = data || [];
+          subcategoryIds = subcats.map((sub) => sub.id);
+        }
+
+        setSubcategories(subcats || []);
+
+        const { data: prods, error } = await supabase
+          .from("products")
+          .select(`
             id,
+            name,
             slug,
-            categories ( slug )
-          ),
-          product_images (
-            image_url,
-            image_type
-          ),
-          product_finishes ( finish_name )
-        `);
+            subcategory_id,
+            subcategories (
+              id,
+              slug,
+              categories ( slug )
+            ),
+            product_images (
+              image_url,
+              image_type
+            ),
+            product_finishes ( finish_name )
+          `)
+          .in("subcategory_id", subcategoryIds.length ? subcategoryIds : [-1]);
 
-      if (error) {
-        console.error(error);
+        if (error) {
+          console.error(error);
+          setProducts([]);
+          setOtherProducts([]);
+          return;
+        }
+
+        const allProducts = prods || [];
+
+        setProducts(
+          allProducts.filter(
+            (p) => p.subcategories?.categories?.slug === category
+          )
+        );
+
+        setOtherProducts(
+          allProducts.filter(
+            (p) => p.subcategories?.categories?.slug !== category
+          )
+        );
+      } finally {
         setLoading(false);
-        return;
       }
-
-      setProducts(
-        prods.filter(
-          (p) => p.subcategories.categories.slug === category
-        )
-      );
-
-      setOtherProducts(
-        prods.filter(
-          (p) => p.subcategories.categories.slug !== category
-        )
-      );
-
-      setLoading(false);
     };
 
     fetchData();

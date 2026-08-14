@@ -41,26 +41,53 @@ const AllProducts = () => {
     const fetchProducts = async () => {
       setLoading(true);
 
-      let query = supabase
-        .from("products")
-        .select(`
-          *,
-          product_images(image_url, image_type),
-          subcategories(
-            categories(slug)
-          )
-        `);
+      try {
+        let query = supabase
+          .from("products")
+          .select(`
+            *,
+            product_images(image_url, image_type),
+            subcategories(
+              id,
+              slug,
+              categories(slug)
+            )
+          `);
 
-      if (selectedCategory !== "All") {
-        query = query.eq(
-          "subcategories.categories.slug",
-          selectedCategory
-        );
+        if (selectedCategory !== "All") {
+          const { data: categoryRow } = await supabase
+            .from("categories")
+            .select("id")
+            .eq("slug", selectedCategory)
+            .maybeSingle();
+
+          if (!categoryRow) {
+            setProducts([]);
+            setLoading(false);
+            return;
+          }
+
+          const { data: subcategoriesData } = await supabase
+            .from("subcategories")
+            .select("id")
+            .eq("category_id", categoryRow.id);
+
+          const subcategoryIds = (subcategoriesData || []).map((sub) => sub.id);
+
+          if (!subcategoryIds.length) {
+            setProducts([]);
+            setLoading(false);
+            return;
+          }
+
+          query = query.in("subcategory_id", subcategoryIds);
+        }
+
+        const { data } = await query;
+        setProducts(data || []);
+      } finally {
+        setLoading(false);
       }
-
-      const { data } = await query;
-      setProducts(data || []);
-      setLoading(false);
     };
 
     fetchProducts();
