@@ -47,7 +47,7 @@ const Home = () => {
         id,
         name,
         slug,
-        product_images(image_url,image_type),
+        images,
         subcategories(
           id,
           slug,

@@ -50,10 +50,10 @@ const SingleProduct = () => {
             subcategories (
               categories ( title, slug )
             ),
-            product_images ( image_url, image_type ),
-            product_usage ( usage_title ),
-            product_finishes ( finish_name ),
-            product_specifications ( spec_key, spec_value )
+            images,
+            usages,
+            finishes,
+            specifications
           `)
           .eq("slug", slug)
           .single();
@@ -73,7 +73,7 @@ const SingleProduct = () => {
             id,
             name,
             slug,
-            product_images ( image_url, image_type )
+            images
           `)
           .neq("slug", slug)
           .limit(8);
@@ -106,15 +106,19 @@ const SingleProduct = () => {
   }
 
   
+  const productImages = Array.isArray(product.images) ? product.images : [];
   const heroImage =
-  product.product_images?.find((i) => i.image_type === "hero")?.image_url ||
-  product.product_images?.[0]?.image_url;
+    productImages.find((i) => i.image_type === "hero")?.image_url ||
+    productImages[0]?.image_url;
   const productimg =
-  product.product_images?.find((i) => i.image_type === "product")?.image_url ||
-  product.product_images?.[0]?.image_url;
-  const galleryImages = product.product_images
-  ?.filter((i) => i.image_type === "gallery")
-  .map((i) => i.image_url);
+    productImages.find((i) => i.image_type === "product")?.image_url ||
+    productImages[0]?.image_url;
+  const galleryImages = productImages
+    .filter((i) => i.image_type === "gallery")
+    .map((i) => i.image_url);
+  const usageItems = Array.isArray(product.usages) ? product.usages : [];
+  const finishItems = Array.isArray(product.finishes) ? product.finishes : [];
+  const specItems = Array.isArray(product.specifications) ? product.specifications : [];
 
   return (
     <>
@@ -172,7 +176,7 @@ const SingleProduct = () => {
             </p>
             <p className="mb-10">
               Finish: <strong>
-              {product.product_finishes?.map(f => f.finish_name).join(", ") || "—"}
+              {(finishItems || []).map((f) => f.finish_name || f).join(", ") || "—"}
             </strong>
             </p>
 
@@ -218,29 +222,33 @@ const SingleProduct = () => {
 
           {/* GRID */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-14">
-            {product.product_usage.map((u)  => (
-              <motion.div
-                key={u.id}
-                variants={fadeUp}
-                className="group text-center"
-              >
-                {/* ICON */}
-                <i
-                  className={`
-                    fa-solid ${usageIcons[u.usage_title] || "fa-check"}
-                    text-4xl md:text-5xl
-                    text-gray-400
-                    group-hover:text-lime-500
-                    transition-colors duration-300
-                  `}
-                ></i>
+            {usageItems.map((u, index) => {
+              const usageTitle = typeof u === "string" ? u : u.usage_title;
 
-                {/* LABEL */}
-                <p className="mt-4 text-sm font-medium tracking-wide text-gray-800">
-                  {u.usage_title}
-                </p>
-              </motion.div>
-            ))}
+              return (
+                <motion.div
+                  key={`${usageTitle}-${index}`}
+                  variants={fadeUp}
+                  className="group text-center"
+                >
+                  {/* ICON */}
+                  <i
+                    className={`
+                      fa-solid ${usageIcons[usageTitle] || "fa-check"}
+                      text-4xl md:text-5xl
+                      text-gray-400
+                      group-hover:text-lime-500
+                      transition-colors duration-300
+                    `}
+                  ></i>
+
+                  {/* LABEL */}
+                  <p className="mt-4 text-sm font-medium tracking-wide text-gray-800">
+                    {usageTitle}
+                  </p>
+                </motion.div>
+              );
+            })}
           </div>
         </motion.div>
       </section>
@@ -335,26 +343,31 @@ const SingleProduct = () => {
               {(hoverItem === "specs" || openItem === "specs") && (
                 <div className="px-8 pb-8">
                   <div className="grid sm:grid-cols-2 gap-x-12 gap-y-4 text-sm">
-                    {product.product_specifications.map((s)  => (
-                      <div
-                        key={s.spec_key}
-                        className="flex justify-between border-b border-gray-100 pb-2"
-                      >
-                        <span className="capitalize text-gray-500">
-                          {s.spec_key.replace(/([A-Z])/g, " $1")}
-                        </span>
-                        <span className="font-medium text-gray-900">
-                          {s.spec_value}
-                        </span>
-                      </div>
-                    ))}
+                    {specItems.map((s, index) => {
+                      const specKey = s.spec_key || s.label || `spec-${index}`;
+                      const specValue = s.spec_value || s.value || "";
+
+                      return (
+                        <div
+                          key={`${specKey}-${index}`}
+                          className="flex justify-between border-b border-gray-100 pb-2"
+                        >
+                          <span className="capitalize text-gray-500">
+                            {String(specKey).replace(/([A-Z])/g, " $1")}
+                          </span>
+                          <span className="font-medium text-gray-900">
+                            {specValue}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
             </div>
 
             {/* ================= FINISH OPTIONS ================= */}
-            {product.product_finishes?.length > 0 && (
+            {finishItems.length > 0 && (
               <div
                 onMouseEnter={() => setHoverItem("finish")}
                 onMouseLeave={() => setHoverItem(null)}
@@ -393,18 +406,22 @@ const SingleProduct = () => {
                 {/* CONTENT */}
                 {(hoverItem === "finish" || openItem === "finish") && (
                   <div className="px-8 pb-8 flex flex-wrap gap-3">
-                    {product.product_finishes.map((f) => (
-                      <span
-                        key={f.finish_name}
-                        className="
-                          px-4 py-2 rounded-full bg-gray-100 text-sm
-                          font-medium text-gray-800
-                          hover:bg-lime-500 hover:text-white transition
-                        "
-                      >
-                        {f.finish_name}
-                      </span>
-                    ))}
+                    {finishItems.map((f, index) => {
+                      const finishName = f.finish_name || f;
+
+                      return (
+                        <span
+                          key={`${finishName}-${index}`}
+                          className="
+                            px-4 py-2 rounded-full bg-gray-100 text-sm
+                            font-medium text-gray-800
+                            hover:bg-lime-500 hover:text-white transition
+                          "
+                        >
+                          {finishName}
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
 

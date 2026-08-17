@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import usageIcons from "../data/usageIcons";
 import ImageUploader from "../components/ImageUpload";
 import PageLoader from "../components/PageLoader";
-import { deleteStorageFile } from "../utils/supabaseHelpers";
+import { deleteStorageFile, moveStorageFile, getStoragePathFromUrl } from "../utils/supabaseHelpers";
 import { generateSlug } from "../utils/slug";
 import { toastSuccess, toastError, toastWarning } from "../components/Toast";
 
@@ -46,15 +46,31 @@ const AddProduct = () => {
   /* FINISH OPTIONS */
   const [finishes, setFinishes] = useState([""]);
   const addFinish = () => setFinishes([...finishes, ""]);
-  const removeFinish = (index) => setFinishes(finishes.filter((_, i) => i !== index));
+  const removeFinish = (index) => {
+    const updated = finishes.filter((_, i) => i !== index);
+    setFinishes(updated.length ? updated : [""]);
+  };
 
   /* SPECIFICATIONS */
   const [specs, setSpecs] = useState([{ label: "", value: "" }]);
   const addSpec = () => setSpecs([...specs, { label: "", value: "" }]);
-  const removeSpec = (index) => setSpecs(specs.filter((_, i) => i !== index));
+  const removeSpec = (index) => {
+    const updated = specs.filter((_, i) => i !== index);
+    setSpecs(updated.length ? updated : [{ label: "", value: "" }]);
+  };
 
   const normalizeTextList = (items = []) =>
     [...new Set((items || []).map((item) => String(item).trim()).filter(Boolean))];
+
+  const normalizeSpecs = (items = []) =>
+    [...new Map(
+      (items || [])
+        .filter((s) => s.label?.trim() && s.value?.trim())
+        .map((s) => [
+          `${s.label.trim()}::${s.value.trim()}`,
+          { label: s.label.trim(), value: s.value.trim() }
+        ])
+    ).values()];
 
   const isSlugUnique = async () => {
     const normalizedSlug = slug.trim();
@@ -97,10 +113,10 @@ const AddProduct = () => {
               overview,
               subcategory_id,
               subcategories ( category_id ),
-              product_images ( image_url, image_type ),
-              product_usage ( usage_title ),
-              product_specifications ( spec_key, spec_value ),
-              product_finishes ( finish_name )
+              usages,
+              images,
+              finishes,
+              specifications
             `)
             .eq("id", productId)
             .single();
@@ -111,18 +127,20 @@ const AddProduct = () => {
             return;
           }
 
-          const productImages = data.product_images || [];
+          const productImages = [...(Array.isArray(data.images) ? data.images : [])].sort(
+            (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+          );
           setName(data.name || "");
           setSlug(data.slug || "");
           setSubtitle(data.hero_subtitle || "");
           setOverview(data.overview || "");
           setSubcategoryId(data.subcategory_id || "");
           setCategoryId(data.subcategories?.category_id || "");
-          setFinishes(
-            data.product_finishes?.length
-              ? data.product_finishes.map((f) => f.finish_name)
-              : [""]
+
+          const loadedFinishes = normalizeTextList(
+            (Array.isArray(data.finishes) ? data.finishes : []).map((f) => f.finish_name || f)
           );
+          setFinishes(loadedFinishes.length ? loadedFinishes : [""]);
 
           const hero = productImages.find((i) => i.image_type === "hero");
           setHeroImage(hero?.image_url || "");
@@ -132,27 +150,26 @@ const AddProduct = () => {
           setOverviewImage(overviewImg?.image_url || "");
           setInitialOverviewImage(overviewImg?.image_url || "");
 
-          const gallery = [...new Set(
+          const gallery = normalizeTextList(
             (productImages
               .filter((i) => i.image_type === "gallery")
               .map((i) => i.image_url) || [])
               .filter(Boolean)
-          )];
+          );
           setApplications(gallery);
           setInitialGallery(gallery);
 
-          setUsageAreas([...new Set((data.product_usage?.map((u) => u.usage_title) || []).filter(Boolean))]);
-
-          setSpecs(
-            data.product_specifications?.length
-              ? [...new Map(
-                  data.product_specifications.map((s) => [
-                    `${(s.spec_key || "").trim()}::${(s.spec_value || "").trim()}`,
-                    { label: s.spec_key, value: s.spec_value }
-                  ])
-                ).values()]
-              : [{ label: "", value: "" }]
+          setUsageAreas(
+            normalizeTextList((Array.isArray(data.usages) ? data.usages : []).map((u) => u.usage_title || u))
           );
+
+          const loadedSpecs = normalizeSpecs(
+            (Array.isArray(data.specifications) ? data.specifications : []).map((s) => ({
+              label: s.spec_key || s.label,
+              value: s.spec_value || s.value,
+            }))
+          );
+          setSpecs(loadedSpecs.length ? loadedSpecs : [{ label: "", value: "" }]);
 
           setFormLoading(false);
         }
@@ -189,79 +206,6 @@ const AddProduct = () => {
         : [...prev, usage]
     );
   };
-
-  useEffect(() => {
-    if (!isEdit) return;
-
-    const loadProduct = async () => {
-      setFormLoading(true);
-      const { data, error } = await supabase
-        .from("products")
-        .select(`
-          id,
-          name,
-          slug,
-          hero_subtitle,
-          overview,
-          subcategory_id,
-          subcategories ( category_id ),
-          product_images ( image_url, image_type ),
-          product_usage ( usage_title ),
-          product_specifications ( spec_key, spec_value ),
-          product_finishes ( finish_name )
-        `)
-        .eq("id", productId)
-        .single();
-
-      if (error || !data) {
-        toastError("Failed to load product", error?.message || "Please try again.");
-        setFormLoading(false);
-        return;
-      }
-
-      const productImages = data.product_images || [];
-      setName(data.name || "");
-      setSlug(data.slug || "");
-      setSubtitle(data.hero_subtitle || "");
-      setOverview(data.overview || "");
-      setSubcategoryId(data.subcategory_id || "");
-      setCategoryId(data.subcategories?.category_id || "");
-      setFinishes(
-        data.product_finishes?.length
-          ? data.product_finishes.map((f) => f.finish_name)
-          : [""]
-      );
-
-      const hero = productImages.find((i) => i.image_type === "hero");
-      setHeroImage(hero?.image_url || "");
-      setInitialHeroImage(hero?.image_url || "");
-
-      const overviewImg = productImages.find((i) => i.image_type === "product");
-      setOverviewImage(overviewImg?.image_url || "");
-      setInitialOverviewImage(overviewImg?.image_url || "");
-
-      const gallery = productImages
-        .filter((i) => i.image_type === "gallery")
-        .map((i) => i.image_url);
-      setApplications(gallery);
-      setInitialGallery(gallery);
-
-      setUsageAreas(data.product_usage?.map((u) => u.usage_title) || []);
-
-      setSpecs(
-        data.product_specifications?.length
-          ? data.product_specifications.map((s) => ({
-              label: s.spec_key,
-              value: s.spec_value,
-            }))
-          : [{ label: "", value: "" }]
-      );
-
-      setFormLoading(false);
-    };
-
-    loadProduct();
-  }, [isEdit, productId]);
 
   const [initialHeroImage, setInitialHeroImage] = useState("");
   const [initialOverviewImage, setInitialOverviewImage] = useState("");
@@ -305,18 +249,112 @@ const AddProduct = () => {
     }
 
     try {
+      let productIdValue = isEdit ? Number(productId) : null;
+
+      const normalizedApplications = normalizeTextList(applications || []);
+
+      const productPayload = {
+        subcategory_id: Number(subcategoryId),
+        name: normalizedName,
+        slug: normalizedSlug,
+        hero_subtitle: normalizedSubtitle || null,
+        overview: normalizedOverview || null,
+        application: "",
+        status: "active",
+      };
+
+      if (!isEdit) {
+        const { data, error } = await supabase
+          .from("products")
+          .insert([productPayload])
+          .select()
+          .single();
+
+        if (error) throw error;
+        productIdValue = data.id;
+      }
+
+      const moveIntoProductFolder = async (url, type) => {
+        if (!url || typeof url !== "string") return url;
+
+        const currentPath = getStoragePathFromUrl(url);
+        if (!currentPath) return url;
+
+        const productFolder = `${productIdValue}/${type}`;
+        const fileName = currentPath.split("/").pop();
+        const targetPath = `${productFolder}/${fileName}`;
+
+        if (currentPath.startsWith(`${productIdValue}/`)) return url;
+
+        try {
+          return await moveStorageFile(url, targetPath, "product-images");
+        } catch (error) {
+          console.warn(`Could not move ${type} image to product folder`, error.message);
+          return url;
+        }
+      };
+
+      const heroFinalUrl = await moveIntoProductFolder(heroImage, "hero");
+      const overviewFinalUrl = await moveIntoProductFolder(overviewImage, "overview");
+      const galleryFinalUrls = await Promise.all(
+        normalizedApplications.map((url) => moveIntoProductFolder(url, "gallery"))
+      );
+
+      const imageRows = [];
+      if (heroFinalUrl?.trim()) {
+        imageRows.push({ image_url: heroFinalUrl.trim(), image_type: "hero", sort_order: 0 });
+      }
+      if (overviewFinalUrl?.trim()) {
+        imageRows.push({ image_url: overviewFinalUrl.trim(), image_type: "product", sort_order: 1 });
+      }
+      if (galleryFinalUrls.length) {
+        galleryFinalUrls.forEach((url, i) => {
+          if (!url) return;
+          imageRows.push({
+            image_url: url,
+            image_type: "gallery",
+            sort_order: i + 2,
+          });
+        });
+      }
+
+      const uniqueImageRows = [...new Map(
+        imageRows.map((row) => [`${row.image_type}::${row.image_url}`, row])
+      ).values()];
+
+      const usageRows = normalizeTextList(usageAreas || []).map((u) => ({ usage_title: u }));
+      const uniqueUsageRows = [...new Map(
+        usageRows.map((row) => [row.usage_title, row])
+      ).values()];
+
+      const finishRows = normalizeTextList(finishes || []).map((f) => ({ finish_name: f }));
+      const uniqueFinishRows = [...new Map(
+        finishRows.map((row) => [row.finish_name, row])
+      ).values()];
+
+      const uniqueSpecs = normalizeSpecs(specs);
+      const specRows = uniqueSpecs.map((s) => ({
+        spec_key: s.label,
+        spec_value: s.value,
+      }));
+      const uniqueSpecRows = [...new Map(
+        specRows.map((row) => [`${row.spec_key}::${row.spec_value}`, row])
+      ).values()];
+
+      const finalProductPayload = {
+        ...productPayload,
+        usages: uniqueUsageRows,
+        images: uniqueImageRows,
+        finishes: uniqueFinishRows,
+        specifications: uniqueSpecRows,
+      };
+
       let product;
 
       if (isEdit) {
         const { data, error } = await supabase
           .from("products")
-          .update({
-            name: normalizedName,
-            slug: normalizedSlug,
-            hero_subtitle: normalizedSubtitle || null,
-            overview: normalizedOverview || null,
-            subcategory_id: subcategoryId,
-          })
+          .update(finalProductPayload)
           .eq("id", Number(productId))
           .select()
           .single();
@@ -338,102 +376,16 @@ const AddProduct = () => {
             console.warn("Could not remove old product image", error.message);
           }
         }
-
-        const productIdValue = Number(productId);
-        await supabase.from("product_images").delete().eq("product_id", productIdValue);
-        await supabase.from("product_usage").delete().eq("product_id", productIdValue);
-        await supabase.from("product_specifications").delete().eq("product_id", productIdValue);
-        await supabase.from("product_finishes").delete().eq("product_id", productIdValue);
       } else {
         const { data, error } = await supabase
           .from("products")
-          .insert([
-            {
-              subcategory_id: subcategoryId,
-              name: normalizedName,
-              slug: normalizedSlug,
-              hero_subtitle: normalizedSubtitle || null,
-              overview: normalizedOverview || null,
-              application: "",
-              status: "active"
-            }
-          ])
+          .update(finalProductPayload)
+          .eq("id", productIdValue)
           .select()
           .single();
 
         if (error) throw error;
         product = data;
-      }
-
-      const productIdValue = product.id;
-
-      const normalizedApplications = normalizeTextList(applications || []);
-
-      const imageRows = [];
-      if (heroImage?.trim()) {
-        imageRows.push({ product_id: productIdValue, image_url: heroImage.trim(), image_type: "hero", sort_order: 0 });
-      }
-      if (overviewImage?.trim()) {
-        imageRows.push({ product_id: productIdValue, image_url: overviewImage.trim(), image_type: "product", sort_order: 1 });
-      }
-      if (normalizedApplications.length) {
-        normalizedApplications.forEach((url, i) => {
-          imageRows.push({
-            product_id: productIdValue,
-            image_url: url,
-            image_type: "gallery",
-            sort_order: i + 2,
-          });
-        });
-      }
-
-      const uniqueImageRows = [...new Map(
-        imageRows.map((row) => [`${row.product_id}::${row.image_type}::${row.image_url}`, row])
-      ).values()];
-
-      if (uniqueImageRows.length) {
-        const { error: imageError } = await supabase.from("product_images").insert(uniqueImageRows);
-        if (imageError) throw imageError;
-      }
-
-      const usageRows = normalizeTextList(usageAreas || [])
-        .map((u) => ({ product_id: productIdValue, usage_title: u }));
-
-      if (usageRows.length) {
-        const { error: usageError } = await supabase.from("product_usage").insert(usageRows);
-        if (usageError) throw usageError;
-      }
-
-      const finishRows = normalizeTextList(finishes || [])
-        .map((f) => ({ product_id: productIdValue, finish_name: f }));
-
-      if (finishRows.length) {
-        const { error: finishError } = await supabase.from("product_finishes").insert(finishRows);
-        if (finishError) throw finishError;
-      }
-
-      const uniqueSpecs = [...new Map(
-        (specs || [])
-          .filter((s) => s.label?.trim() && s.value?.trim())
-          .map((s) => [
-            `${s.label.trim()}::${s.value.trim()}`,
-            { label: s.label.trim(), value: s.value.trim() }
-          ])
-      ).values()];
-
-      const specRows = uniqueSpecs.map((s) => ({
-        product_id: productIdValue,
-        spec_key: s.label,
-        spec_value: s.value,
-      }));
-
-      const uniqueSpecRows = [...new Map(
-        specRows.map((row) => [`${row.product_id}::${row.spec_key}::${row.spec_value}`, row])
-      ).values()];
-
-      if (uniqueSpecRows.length) {
-        const { error: specError } = await supabase.from("product_specifications").insert(uniqueSpecRows);
-        if (specError) throw specError;
       }
 
       toastSuccess("Saved successfully", isEdit ? "Product updated." : "Product created.");
@@ -556,7 +508,7 @@ const AddProduct = () => {
             label="Hero Image"
             value={heroImage}
             onChange={setHeroImage}
-            folder="hero"
+            folder={productId ? `${productId}/hero` : "hero"}
           />
 
 
@@ -593,7 +545,7 @@ const AddProduct = () => {
             label="Overview Image"
             value={overviewImage}
             onChange={setOverviewImage}
-            folder="overview"
+            folder={productId ? `${productId}/overview` : "overview"}
           />
 
 
@@ -664,7 +616,7 @@ const AddProduct = () => {
             label="Application / Gallery Images"
             value={applications.filter(Boolean)}
             onChange={(urls) => setApplications(urls)}
-            folder="gallery"
+            folder={productId ? `${productId}/gallery` : "gallery"}
             multiple
           />
 
@@ -763,7 +715,7 @@ const AddProduct = () => {
                 }}
               />
 
-              {/* ? DELETE ICON */}
+              {/* DELETE ICON */}
               {specs.length > 1 && (
                 <button
                   type="button"
@@ -808,7 +760,4 @@ const AddProduct = () => {
 };
 
 export default AddProduct;
-
-
-
 

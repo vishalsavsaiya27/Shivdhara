@@ -29,10 +29,10 @@ const ManageProducts = () => {
           title,
           categories ( title )
         ),
-        product_images ( image_url, image_type ),
-        product_usage ( usage_title ),
-        product_finishes ( finish_name ),
-        product_specifications ( spec_key, spec_value )
+        usages,
+        images,
+        finishes,
+        specifications
       `)
       .eq("id", id)
       .single();
@@ -53,10 +53,7 @@ const ManageProducts = () => {
         subcategories (
           categories ( title )
         ),
-        product_images (
-          image_url,
-          image_type
-        )
+        images
       `)
       .order("created_at", { ascending: false });
 
@@ -87,40 +84,19 @@ const ManageProducts = () => {
     setActionLoading(`delete-${product.id}`);
 
     try {
-      const { data: images, error: imageError } = await supabase
-        .from("product_images")
-        .select("image_url")
-        .eq("product_id", product.id);
+      const productImages = Array.isArray(product.images) ? product.images : [];
 
-      if (!imageError && Array.isArray(images)) {
-        for (const image of images) {
-          if (image.image_url) {
-            try {
-              await deleteStorageFile(image.image_url);
-            } catch (warning) {
-              console.warn("Failed to delete product image", warning.message);
-            }
+      for (const image of productImages) {
+        if (image.image_url) {
+          try {
+            await deleteStorageFile(image.image_url);
+          } catch (warning) {
+            console.warn("Failed to delete product image", warning.message);
           }
         }
       }
 
-      const childTables = [
-        "product_images",
-        "product_usage",
-        "product_specifications",
-        "product_finishes",
-      ];
-
       const productIdValue = Number(product.id);
-
-      for (const table of childTables) {
-        const { error } = await supabase
-          .from(table)
-          .delete()
-          .eq("product_id", productIdValue);
-
-        if (error) throw error;
-      }
 
       const { error } = await supabase
         .from("products")
@@ -182,9 +158,9 @@ const ManageProducts = () => {
           <tbody>
             {products.map((p) => {
               const productImage =
-                p.product_images?.find((img) => img.image_type === "product")
+                (Array.isArray(p.images) ? p.images : []).find((img) => img.image_type === "product")
                   ?.image_url ||
-                p.product_images?.find((img) => img.image_type === "hero")
+                (Array.isArray(p.images) ? p.images : []).find((img) => img.image_type === "hero")
                   ?.image_url ||
                 "/placeholder.jpg";
 
@@ -265,7 +241,7 @@ const ManageProducts = () => {
 
                   <div className="space-y-6">
                     {["hero", "product", "gallery"].map((type) => {
-                      const imgs = selectedProduct.product_images.filter(
+                      const imgs = (selectedProduct.images || []).filter(
                         (i) => i.image_type === type
                       );
 
@@ -295,7 +271,7 @@ const ManageProducts = () => {
                   <div>
                     <h3 className="font-semibold mb-2">Usage Areas</h3>
                     <div className="flex flex-wrap gap-2">
-                      {selectedProduct.product_usage.map((u, i) => (
+                      {(selectedProduct.usages || []).map((u, i) => (
                         <span
                           key={i}
                           className="px-3 py-1 bg-gray-100 rounded-full text-sm"
@@ -309,7 +285,7 @@ const ManageProducts = () => {
                   <div>
                     <h3 className="font-semibold mb-2">Finishes</h3>
                     <div className="flex flex-wrap gap-2">
-                      {selectedProduct.product_finishes.map((f, i) => (
+                      {(selectedProduct.finishes || []).map((f, i) => (
                         <span
                           key={i}
                           className="px-3 py-1 bg-lime-100 text-lime-800 rounded-full text-sm"
@@ -323,7 +299,7 @@ const ManageProducts = () => {
                   <div>
                     <h3 className="font-semibold mb-3">Specifications</h3>
                     <div className="grid sm:grid-cols-2 gap-3 text-sm">
-                      {selectedProduct.product_specifications.map((s, i) => (
+                      {(selectedProduct.specifications || []).map((s, i) => (
                         <div key={i} className="flex justify-between border-b pb-1">
                           <span className="text-gray-500">{s.spec_key}</span>
                           <span className="font-medium">{s.spec_value}</span>

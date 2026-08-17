@@ -46,7 +46,7 @@ const AllProducts = () => {
           .from("products")
           .select(`
             *,
-            product_images(image_url, image_type),
+            images,
             subcategories(
               id,
               slug,
@@ -192,7 +192,7 @@ const AllProducts = () => {
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-10">
               {products.map((product) => {
                 const image =
-                  product.product_images?.find(
+                  (Array.isArray(product.images) ? product.images : []).find(
                     (img) => img.image_type === "product"
                   )?.image_url || "/placeholder.jpg";
 

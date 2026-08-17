@@ -50,6 +50,33 @@ export const uploadStorageFile = async (
   return { publicUrl: publicUrlData.publicUrl, path: fileName };
 };
 
+export const moveStorageFile = async (publicUrl, destinationPath, bucket = DEFAULT_BUCKET) => {
+  const currentPath = getStoragePathFromUrl(publicUrl);
+  if (!currentPath) return publicUrl;
+
+  const cleanDestination = destinationPath.replace(/^\/+/, "");
+
+  if (currentPath === cleanDestination) {
+    const { data } = supabase.storage.from(bucket).getPublicUrl(cleanDestination);
+    return data.publicUrl;
+  }
+
+  const { error } = await supabase.storage.from(bucket).move(currentPath, cleanDestination);
+  if (error) {
+    throw error;
+  }
+
+  const { data: publicUrlData, error: publicUrlError } = supabase.storage
+    .from(bucket)
+    .getPublicUrl(cleanDestination);
+
+  if (publicUrlError) {
+    throw publicUrlError;
+  }
+
+  return publicUrlData.publicUrl;
+};
+
 export const deleteStorageFile = async (publicUrl, bucket = DEFAULT_BUCKET) => {
   const path = getStoragePathFromUrl(publicUrl);
   if (!path) return;

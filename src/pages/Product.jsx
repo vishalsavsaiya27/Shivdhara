@@ -249,8 +249,8 @@ const Product = () => {
             .from("products")
             .select(`
               *,
-              product_images(*),
-              product_finishes(*),
+              images,
+              finishes,
               subcategories(
                 categories(slug)
               )

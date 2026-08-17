@@ -65,11 +65,8 @@ const CategoryProducts = () => {
               slug,
               categories ( slug )
             ),
-            product_images (
-              image_url,
-              image_type
-            ),
-            product_finishes ( finish_name )
+            images,
+            finishes
           `)
           .in("subcategory_id", subcategoryIds.length ? subcategoryIds : [-1]);
 
@@ -238,8 +235,8 @@ const CategoryProducts = () => {
 
               // IMAGE
               const productImage =
-                product.product_images
-                  ?.filter((img) => img.image_type === "product")[0]
+                (Array.isArray(product.images) ? product.images : [])
+                  .find((img) => img.image_type === "product")
                   ?.image_url || "/placeholder.jpg";
 
               return (

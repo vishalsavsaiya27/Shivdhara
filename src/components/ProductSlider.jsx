@@ -100,6 +100,24 @@ const ProductSlider = ({
   const mobileGridProductLimit =
     mobileGridColumns * mobileGridrow;
 
+  const getProductImage = (product) => {
+    const images = Array.isArray(product?.images)
+      ? product.images
+      : Array.isArray(product?.product_images)
+        ? product.product_images
+        : [];
+
+    return (
+      images.find((img) => img.image_type === "product")?.image_url ||
+      images[0]?.image_url ||
+      "/placeholder.jpg"
+    );
+  };
+
+  const getCategorySlug = (product) =>
+    product?.subcategories?.categories?.slug ||
+    product?.subcategories?.slug ||
+    "products";
 
   return (
 
@@ -281,29 +299,14 @@ const ProductSlider = ({
               // IMAGE
               // =================================
 
-              const productImage =
-
-                product.product_images
-                  ?.filter(
-                    (img) =>
-                      img.image_type === "product"
-                  )[0]
-                  ?.image_url ||
-
-                "/placeholder.jpg";
+              const productImage = getProductImage(product);
 
 
               // =================================
               // CATEGORY
               // =================================
 
-              const categorySlug =
-
-                product.subcategories
-                  ?.categories
-                  ?.slug ||
-
-                "products";
+              const categorySlug = getCategorySlug(product);
 
 
               return (
@@ -513,29 +516,14 @@ const ProductSlider = ({
                 // IMAGE
                 // ===============================
 
-                const productImage =
-
-                  product.product_images
-                    ?.filter(
-                      (img) =>
-                        img.image_type === "product"
-                    )[0]
-                    ?.image_url ||
-
-                  "/placeholder.jpg";
+                const productImage = getProductImage(product);
 
 
                 // ===============================
                 // CATEGORY
                 // ===============================
 
-                const categorySlug =
-
-                  product.subcategories
-                    ?.categories
-                    ?.slug ||
-
-                  "products";
+                const categorySlug = getCategorySlug(product);
 
 
                 return (
@@ -742,29 +730,14 @@ const ProductSlider = ({
             // IMAGE
             // ===============================
 
-            const productImage =
-
-              product.product_images
-                ?.filter(
-                  (img) =>
-                    img.image_type === "product"
-                )[0]
-                ?.image_url ||
-
-              "/placeholder.jpg";
+            const productImage = getProductImage(product);
 
 
             // ===============================
             // CATEGORY
             // ===============================
 
-            const categorySlug =
-
-              product.subcategories
-                ?.categories
-                ?.slug ||
-
-              "products";
+            const categorySlug = getCategorySlug(product);
 
 
             return (

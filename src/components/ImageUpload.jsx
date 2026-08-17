@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { uploadStorageFile, validateImageFile } from "../utils/supabaseHelpers";
 import { toastError } from "../components/Toast";
 
@@ -126,7 +126,7 @@ const ImageUploader = ({
                 className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center shadow hover:bg-red-600"
                 title="Remove image"
               >
-                ×
+                x
               </button>
             </div>
           ))}
@@ -141,13 +141,23 @@ const ImageUploader = ({
                 className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center shadow hover:bg-red-600"
                 title="Remove new preview"
               >
-                ×
+                x
               </button>
             </div>
           ))}
 
         {!multiple && value && previews.length === 0 && (
-          <img src={value} alt="saved" className="h-24 rounded-lg object-cover border" />
+          <div className="relative inline-block">
+            <img src={value} alt="saved" className="h-24 rounded-lg object-cover border" />
+            <button
+              type="button"
+              onClick={() => onChange("")}
+              className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center shadow hover:bg-red-600"
+              title="Remove image"
+            >
+              x
+            </button>
+          </div>
         )}
       </div>
     </div>
@@ -155,3 +165,4 @@ const ImageUploader = ({
 };
 
 export default ImageUploader;
+

@@ -5,6 +5,7 @@ import { confirmDialog, toastSuccess, toastError } from "../components/Toast";
 const AdminContacts = () => {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
   const [actionLoading, setActionLoading] = useState("");
 
   useEffect(() => {
@@ -19,9 +20,12 @@ const AdminContacts = () => {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setMessages(data);
+      setMessages(data || []);
+      setErrorMessage("");
     } catch (err) {
       console.error("Supabase error:", err.message);
+      setErrorMessage(err.message || "Unable to load contact messages.");
+      setMessages([]);
     } finally {
       setLoading(false);
     }
@@ -58,10 +62,19 @@ const AdminContacts = () => {
     window.print();
   };
 
+  const formatDateTime = (value) => {
+    if (!value) return "-";
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+
+    return date.toLocaleString();
+  };
+
   return (
     <div className="p-10 bg-gray-50 min-h-screen">
       {/* HEADER */}
-      <div className="flex justify-between items-center mb-6 print:hidden">
+      <div className="flex justify-between items-center mb-6 print-hidden">
         <h1 className="text-2xl font-bold">Contact Messages</h1>
 
         <button
@@ -74,6 +87,10 @@ const AdminContacts = () => {
 
       {loading ? (
         <p>Loading...</p>
+      ) : errorMessage ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {errorMessage}
+        </div>
       ) : (
         <>
           {/* PRINTABLE AREA */}
@@ -81,31 +98,36 @@ const AdminContacts = () => {
             id="print-area"
             className="overflow-x-auto bg-white shadow rounded-xl"
           >
-            <table className="w-full border-collapse">
+            {messages.length === 0 ? (
+              <div className="p-6 text-gray-500">No contact messages found.</div>
+            ) : (
+            <table className="w-full border-collapse table-fixed">
               <thead className="bg-gray-100">
                 <tr>
-                  <th className="p-3 text-left">Name</th>
-                  <th className="p-3 text-left">Email</th>
-                  <th className="p-3 text-left">Phone</th>
-                  <th className="p-3 text-left">Subject</th>
-                  <th className="p-3 text-left">Message</th>
-                  <th className="p-3 text-left">Date</th>
-                  <th className="p-3 text-right">Actions</th>
+                  <th className="p-3 text-left align-top">ID</th>
+                  <th className="p-3 text-left align-top">Name</th>
+                  <th className="p-3 text-left align-top">Email</th>
+                  <th className="p-3 text-left align-top">Phone</th>
+                  <th className="p-3 text-left align-top">Subject</th>
+                  <th className="p-3 text-left align-top">Message</th>
+                  <th className="p-3 text-left align-top">Date</th>
+                  <th className="p-3 text-right align-top print-hidden">Actions</th>
                 </tr>
               </thead>
 
               <tbody>
                 {messages.map((item) => (
-                  <tr key={item.id} className="border-t">
-                    <td className="p-3">{item.full_name}</td>
-                    <td className="p-3">{item.email}</td>
-                    <td className="p-3">{item.phone || "-"}</td>
-                    <td className="p-3 capitalize">{item.subject}</td>
-                    <td className="p-3">{item.message}</td>
-                    <td className="p-3 text-sm text-gray-500">
-                      {new Date(item.created_at).toLocaleDateString()}
+                  <tr key={item.id} className="border-t align-top">
+                    <td className="p-3 text-xs text-gray-500 break-all">{item.id || "-"}</td>
+                    <td className="p-3 break-words">{item.full_name || item.name || "-"}</td>
+                    <td className="p-3 break-all">{item.email || "-"}</td>
+                    <td className="p-3 break-words">{item.phone || "-"}</td>
+                    <td className="p-3 capitalize break-words">{item.subject || "-"}</td>
+                    <td className="p-3 break-words whitespace-pre-wrap">{item.message || "-"}</td>
+                    <td className="p-3 text-sm text-gray-500 whitespace-nowrap">
+                      {formatDateTime(item.created_at)}
                     </td>
-                    <td className="p-3 text-right">
+                    <td className="p-3 text-right print-hidden">
                       <button
                         onClick={() => deleteMessage(item.id)}
                         disabled={actionLoading === `delete-${item.id}`}
@@ -118,6 +140,7 @@ const AdminContacts = () => {
                 ))}
               </tbody>
             </table>
+            )}
           </div>
         </>
       )}
