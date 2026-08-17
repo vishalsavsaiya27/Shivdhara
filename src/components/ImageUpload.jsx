@@ -14,11 +14,24 @@ const ImageUploader = ({
   const [previews, setPreviews] = useState([]);
   const [progress, setProgress] = useState(0);
 
+  const safeValue = Array.isArray(value) ? value.filter(Boolean) : [];
+
   useEffect(() => {
     return () => {
-      previews.forEach((preview) => URL.revokeObjectURL(preview));
+      previews.forEach((preview) => {
+        if (preview.startsWith("blob:")) {
+          URL.revokeObjectURL(preview);
+        }
+      });
     };
   }, [previews]);
+
+  const removeImage = (indexToRemove) => {
+    if (!multiple) return;
+
+    const updated = safeValue.filter((_, index) => index !== indexToRemove);
+    onChange(updated);
+  };
 
   const handleFiles = async (files) => {
     const fileArray = Array.from(files);
@@ -51,7 +64,9 @@ const ImageUploader = ({
       }
 
       if (multiple) {
-        onChange([...(value || []), ...uploadedUrls]);
+        const merged = [...safeValue, ...uploadedUrls].filter(Boolean);
+        const uniqueMerged = [...new Set(merged)];
+        onChange(uniqueMerged);
       } else {
         onChange(uploadedUrls[0]);
       }
@@ -101,23 +116,39 @@ const ImageUploader = ({
       </div>
 
       <div className="grid grid-cols-3 gap-3">
-        {previews.map((src, i) => (
-          <img
-            key={`preview-${i}`}
-            src={src}
-            alt={`preview-${i}`}
-            className="h-24 rounded-lg object-cover border"
-          />
-        ))}
+        {multiple && safeValue.length > 0 &&
+          safeValue.map((img, i) => (
+            <div key={`saved-${i}`} className="relative group">
+              <img src={img} alt={`saved-${i}`} className="h-24 w-full rounded-lg object-cover border" />
+              <button
+                type="button"
+                onClick={() => removeImage(i)}
+                className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center shadow hover:bg-red-600"
+                title="Remove image"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+
+        {previews.length > 0 &&
+          previews.map((src, i) => (
+            <div key={`preview-${i}`} className="relative group">
+              <img src={src} alt={`preview-${i}`} className="h-24 w-full rounded-lg object-cover border" />
+              <button
+                type="button"
+                onClick={() => setPreviews((prev) => prev.filter((_, idx) => idx !== i))}
+                className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center shadow hover:bg-red-600"
+                title="Remove new preview"
+              >
+                ×
+              </button>
+            </div>
+          ))}
 
         {!multiple && value && previews.length === 0 && (
           <img src={value} alt="saved" className="h-24 rounded-lg object-cover border" />
         )}
-
-        {multiple && value?.length > 0 && previews.length === 0 &&
-          value.map((img, i) => (
-            <img key={`saved-${i}`} src={img} alt={`saved-${i}`} className="h-24 rounded-lg object-cover border" />
-          ))}
       </div>
     </div>
   );

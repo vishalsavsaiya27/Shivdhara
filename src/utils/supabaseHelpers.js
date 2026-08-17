@@ -31,12 +31,12 @@ export const uploadStorageFile = async (
     .replace(/^-|-$/g, "");
   const fileName = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}-${safeName}`;
 
-  const { error: uploadError } = await supabase.storage
+  const { data, error } = await supabase.storage
     .from(bucket)
-    .upload(fileName, file, { upsert: false });
+    .upload(fileName, file);
 
-  if (uploadError) {
-    throw uploadError;
+  if (error) {
+    throw error;
   }
 
   const { data: publicUrlData, error: publicUrlError } = supabase.storage

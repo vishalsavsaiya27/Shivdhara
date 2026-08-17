@@ -300,7 +300,7 @@ const AddSubcategory = () => {
             label="Subcategory Image"
             value={image}
             onChange={setImage}
-            bucket="subcategory-images"
+            bucket="product-images"
             folder="subcategories"
           />
 
