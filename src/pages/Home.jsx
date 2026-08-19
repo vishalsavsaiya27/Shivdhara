@@ -391,7 +391,7 @@ const Home = () => {
 
       </section>
 
-      <section className="py-8 bg-white">
+      {/* <section className="py-8 bg-white">
         <div className="max-w-7xl mx-auto px-6">
 
           <p className="text-lime-500 text-xs font-bold tracking-[0.35em] uppercase mb-4">
@@ -419,7 +419,7 @@ const Home = () => {
           />
         </div>
 
-      </section>
+      </section> */}
       {/* Section 5: Projects */}
       <ProjectSection />
       {/* Section 6: Locations */}
