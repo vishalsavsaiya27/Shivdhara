@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { uploadStorageFile, validateImageFile } from "../utils/supabaseHelpers";
 import { toastError } from "../components/Toast";
 
@@ -13,6 +13,7 @@ const ImageUploader = ({
   const [uploading, setUploading] = useState(false);
   const [previews, setPreviews] = useState([]);
   const [progress, setProgress] = useState(0);
+  const uploadInProgress = useRef(false);
 
   const safeValue = Array.isArray(value) ? value.filter(Boolean) : [];
 
@@ -34,7 +35,16 @@ const ImageUploader = ({
   };
 
   const handleFiles = async (files) => {
-    const fileArray = Array.from(files);
+    if (uploadInProgress.current) return;
+
+    const fileArray = [...new Map(
+      Array.from(files).map((file) => [
+        `${file.name}-${file.size}-${file.lastModified}`,
+        file,
+      ])
+    ).values()];
+    if (!fileArray.length) return;
+
     const invalid = fileArray.find((file) => validateImageFile(file));
 
     if (invalid) {
@@ -49,6 +59,7 @@ const ImageUploader = ({
       setPreviews(localPreviews);
     }
 
+    uploadInProgress.current = true;
     setUploading(true);
     setProgress(0);
 
@@ -70,11 +81,13 @@ const ImageUploader = ({
       } else {
         onChange(uploadedUrls[0]);
       }
+      setPreviews([]);
       setProgress(100);
     } catch (err) {
       toastError("Upload failed", err.message || "Try again later.");
     } finally {
       clearInterval(progressInterval);
+      uploadInProgress.current = false;
       setUploading(false);
       setTimeout(() => setProgress(0), 300);
     }
@@ -98,6 +111,7 @@ const ImageUploader = ({
           multiple={multiple}
           hidden
           id={label}
+          disabled={uploading}
           onChange={(e) => handleFiles(e.target.files)}
         />
 
